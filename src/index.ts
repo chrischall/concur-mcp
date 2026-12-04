@@ -2,6 +2,7 @@
 import { runMcp } from '@chrischall/mcp-utils';
 import { ConcurClient } from './client.js';
 import { readWsPort } from './config.js';
+import { SERVER_INSTRUCTIONS } from './instructions.js';
 import { TOOL_REGISTRARS } from './tools/index.js';
 import { createConcurBridge } from './transport.js';
 import { VERSION } from './version.js';
@@ -23,6 +24,7 @@ const client = new ConcurClient({ readCookies: (dc) => bridge.readSessionCookies
 await runMcp({
   name: 'concur-mcp',
   version: VERSION,
+  instructions: SERVER_INSTRUCTIONS,
   deps: client,
   tools: [...TOOL_REGISTRARS],
   shutdown: { onSignal: () => bridge.close() },

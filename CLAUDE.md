@@ -68,6 +68,13 @@ npm run test:coverage
   registers it and `tests/manifest-roster.test.ts` / `tests/tool-annotations.test.ts`
   drive it. A new tool also needs a `manifest.json` `tools` entry and a README
   row (both tested), and `tests/server-boot.test.ts` `MIN_TOOLS` raised.
+- `src/instructions.ts` — `SERVER_INSTRUCTIONS`, the MCP `instructions` sent
+  once at `initialize` (passed to `runMcp`): the expense flow (report →
+  expenses → receipts → submit) and where each id comes from. Keep it under
+  1,500 characters and true to the tools; `tests/instructions.test.ts` fails on
+  any `concur_*` name that is not registered, and `tests/server-boot.test.ts`
+  checks the built server sends it. Per-call rules (confirm, untrusted text)
+  stay in the tool descriptions — a client may ignore instructions.
 - `src/tools/*.ts` registrars; `src/graphql/*.ts` documents; `src/tools/forms.ts`
   the form-driven write engine (tenant-specific forms, fields set by LABEL).
   Labels are NOT unique (the live header form has a free-text `businessPurpose`
