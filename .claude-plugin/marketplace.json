@@ -1,7 +1,7 @@
 {
   "name": "chrischall",
   "owner": {
-    "name": "Chris Chall",
+    "name": "Chris Hall",
     "email": "chris.c.hall@gmail.com"
   },
   "metadata": {
@@ -16,7 +16,7 @@
       "description": "Unofficial SAP Concur tools for Claude — expense reports, expenses, receipts and trips via MCP",
       "version": "0.5.0",
       "author": {
-        "name": "Chris Chall"
+        "name": "Chris Hall"
       },
       "homepage": "https://github.com/chrischall/concur-mcp",
       "repository": "https://github.com/chrischall/concur-mcp",
