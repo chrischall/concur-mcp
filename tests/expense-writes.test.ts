@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
+import { confirmPreview, parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
 import {
   COPY_EXPENSE,
   CREATE_EXPENSE,
@@ -52,8 +52,7 @@ async function preview(name: string, args: Record<string, unknown>, script: unkn
 async function confirmed(name: string, args: Record<string, unknown>, script: unknown[]) {
   const t = await toolHarness(registerExpenseWriteTools, script);
   harness = t.harness;
-  const first = parseToolResult<Preview>(await t.harness.callTool(name, args));
-  expect(first.status).toBe('confirmation-required');
+  const first = (await confirmPreview(t.harness, name, args)) as Preview;
   expect(t.sent.filter((s) => isMutation(s.query))).toEqual([]);
   const phase1 = t.sent.length;
   const result = await t.harness.callTool(name, { ...args, confirmToken: first.confirmToken });

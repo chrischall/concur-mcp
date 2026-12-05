@@ -9,9 +9,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createTestHarness } from '@chrischall/mcp-utils/test';
-import { ConcurClient } from '../src/client.js';
-import { TOOL_REGISTRARS } from '../src/tools/index.js';
+import { annotationProblems } from '@chrischall/mcp-utils/test';
+import { registeredTools } from './helpers.js';
 
 interface Ann {
   readOnlyHint?: unknown;
@@ -20,12 +19,7 @@ interface Ann {
 }
 
 async function annotations(): Promise<Record<string, Ann | undefined>> {
-  const client = new ConcurClient({ env: {}, readCookies: async () => ({ JWT: 'unused' }) });
-  const harness = await createTestHarness((server) => {
-    for (const register of TOOL_REGISTRARS) register(server, client);
-  });
-  const { tools } = await harness.client.listTools();
-  return Object.fromEntries(tools.map((t) => [t.name, t.annotations as Ann | undefined]));
+  return Object.fromEntries((await registeredTools()).map((t) => [t.name, t.annotations as Ann | undefined]));
 }
 
 /**
@@ -59,25 +53,8 @@ describe('tool annotations', () => {
     expect(Object.keys(await annotations()).length).toBeGreaterThanOrEqual(40);
   });
 
-  it('sets an explicit boolean readOnlyHint on every tool', async () => {
-    const missing = Object.entries(await annotations())
-      .filter(([, a]) => typeof a?.readOnlyHint !== 'boolean')
-      .map(([name]) => name);
-    expect(missing).toEqual([]);
-  });
-
-  it('sets an explicit boolean destructiveHint on every write', async () => {
-    const missing = Object.entries(await annotations())
-      .filter(([, a]) => a?.readOnlyHint === false && typeof a?.destructiveHint !== 'boolean')
-      .map(([name]) => name);
-    expect(missing).toEqual([]);
-  });
-
-  it('no read claims to be destructive', async () => {
-    const wrong = Object.entries(await annotations())
-      .filter(([, a]) => a?.readOnlyHint === true && a?.destructiveHint === true)
-      .map(([name]) => name);
-    expect(wrong).toEqual([]);
+  it('meets the fleet annotation rules: explicit boolean hints, destructiveHint on every write, no destructive read', async () => {
+    expect(annotationProblems(await registeredTools(), { requireOpenWorld: true })).toEqual([]);
   });
 
   it('marks exactly the irreversible writes destructive', async () => {

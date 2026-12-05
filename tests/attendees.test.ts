@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
+import { confirmPreview, parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
 import { GET_REPORT_OWNER, SAVE_EXPENSE_ATTENDEES, SEARCH_ATTENDEES } from '../src/graphql/attendees.js';
 import { GET_EXPENSE } from '../src/graphql/expenses.js';
 import { registerAttendeeTools, splitEvenly } from '../src/tools/attendees.js';
@@ -34,8 +34,7 @@ async function call(name: string, args: Record<string, unknown>, script: unknown
 async function confirmed(name: string, args: Record<string, unknown>, script: unknown[]) {
   const t = await toolHarness(registerAttendeeTools, script);
   harness = t.harness;
-  const first = parseToolResult<Preview>(await t.harness.callTool(name, args));
-  expect(first.status).toBe('confirmation-required');
+  const first = (await confirmPreview(t.harness, name, args)) as Preview;
   expect(t.sent.filter((s) => isMutation(s.query))).toEqual([]);
   const phase1 = t.sent.length;
   const result = await t.harness.callTool(name, { ...args, confirmToken: first.confirmToken });

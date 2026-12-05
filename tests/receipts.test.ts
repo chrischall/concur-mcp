@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BlobStore } from '@chrischall/mcp-utils/export';
-import { parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
+import { confirmPreview, parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
 import { GET_EXPENSE } from '../src/graphql/expenses.js';
 import {
   APPEND_RECEIPT,
@@ -89,8 +89,7 @@ async function setup(script: unknown[], opts: SetupOpts = {}) {
 /** Both phases: preview (no writes), then the same args + token. */
 async function confirmed(name: string, args: Record<string, unknown>, script: unknown[], opts: SetupOpts | string = {}) {
   const t = await setup(script, typeof opts === 'string' ? { root: opts } : opts);
-  const first = parseToolResult<Preview>(await t.harness.callTool(name, args));
-  expect(first.status).toBe('confirmation-required');
+  const first = (await confirmPreview(t.harness, name, args)) as Preview;
   expect(writes(t.sent)).toEqual([]);
   const phase1 = t.sent.length;
   const result = await t.harness.callTool(name, { ...args, confirmToken: first.confirmToken });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
+import { confirmPreview, parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
 import { CREATE_AFFIDAVITS, GET_AFFIDAVIT_CONTEXT } from '../src/graphql/receipt-declarations.js';
 import { registerReceiptDeclarationTools } from '../src/tools/receipt-declarations.js';
 import { SUB, fieldError, gqlPartial, textOf, toolHarness, untrustedPayload, type SentRequest } from './helpers.js';
@@ -36,8 +36,7 @@ async function setup(script: unknown[]) {
 /** Both phases: preview (no writes), then the same args + token. */
 async function confirmed(args: Record<string, unknown>, script: unknown[]) {
   const t = await setup(script);
-  const first = parseToolResult<Preview>(await t.harness.callTool(TOOL, args));
-  expect(first.status).toBe('confirmation-required');
+  const first = (await confirmPreview(t.harness, TOOL, args)) as Preview;
   expect(t.sent.filter(isMutation)).toEqual([]);
   const phase1 = t.sent.length;
   const result = await t.harness.callTool(TOOL, { ...args, confirmToken: first.confirmToken });

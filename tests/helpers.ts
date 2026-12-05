@@ -1,8 +1,9 @@
 import { vi } from 'vitest';
 import { createBlobStore, type BlobStore } from '@chrischall/mcp-utils/export';
-import { createTestHarness, type TestHarness } from '@chrischall/mcp-utils/test';
+import { createTestHarness, fakeJwt, listRegisteredTools, type ListedTool, type TestHarness } from '@chrischall/mcp-utils/test';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { ConcurClient } from '../src/client.js';
+import { TOOL_REGISTRARS } from '../src/tools/index.js';
 
 // Shared test fixtures. No real credential: fake JWTs are unsigned base64url
 // JSON with a dummy signature segment.
@@ -10,13 +11,7 @@ import { ConcurClient } from '../src/client.js';
 export const NOW = 1_800_000_000; // epoch seconds
 export const SUB = '0a1b2c3d-0000-4000-8000-000000000001';
 
-function b64url(value: unknown): string {
-  return Buffer.from(JSON.stringify(value)).toString('base64url');
-}
-
-export function fakeJwt(claims: Record<string, unknown>): string {
-  return `${b64url({ alg: 'RS256', typ: 'JWT' })}.${b64url(claims)}.c2lnbmF0dXJl`;
-}
+export { fakeJwt, textOf } from '@chrischall/mcp-utils/test';
 
 export const goodClaims = (exp = NOW + 3600, dc = 'us2') => ({
   iss: `https://${dc}.api.concursolutions.com`,
@@ -24,6 +19,12 @@ export const goodClaims = (exp = NOW + 3600, dc = 'us2') => ({
   exp,
   iat: exp - 3600,
 });
+
+/** Every tool the server registers (the same list `src/index.ts` serves), as `tools/list` shows them. */
+export function registeredTools(): Promise<ListedTool[]> {
+  const client = new ConcurClient({ env: {}, readCookies: async () => ({ JWT: 'unused' }) });
+  return listRegisteredTools(TOOL_REGISTRARS.map((register) => (server: McpServer) => register(server, client)));
+}
 
 // ── tool-test harness ──────────────────────────────────────────────────────
 
@@ -78,11 +79,6 @@ export async function toolHarness(
   });
   const harness = await createTestHarness((server) => register(server, client));
   return { harness, sent, jwt };
-}
-
-/** The text of a tool result's first content block. */
-export function textOf(result: unknown): string {
-  return ((result as { content: { text: string }[] }).content[0]!).text;
 }
 
 /** An untrusted-framed result's payload, after checking the markers are there. */
