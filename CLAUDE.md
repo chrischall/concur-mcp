@@ -7,9 +7,10 @@ prefix `concur_`.
 ## Commands
 
 ```bash
-npm run build          # tsc → dist/, then esbuild → dist/bundle.js (the .mcpb entry, runs with NO node_modules)
-npm test               # typecheck + vitest (server-boot spawns the built artifacts — build first)
+npm run build          # tsc → dist/, then mcp-utils-bundle → dist/bundle.js (the .mcpb entry, runs with NO node_modules)
+npm test               # typecheck (src + tests) + vitest (server-boot spawns the built artifacts — build first)
 npm run test:coverage
+npm run skills:check   # skills/concur/SKILL.md's generated fleet:* sections are current (after a build)
 ```
 
 ## How it talks to Concur (fetchproxy *bootstrap*)
@@ -64,10 +65,14 @@ npm run test:coverage
 
 ## Layout
 
+Fleet-wide conventions (version-carrying files, release flow, `.mcpb`
+allowlist packing, server.json limits) live in chrischall/workflows
+`docs/fleet-conventions.md`; this file carries only what is specific to concur-mcp.
+
 - `src/tools/index.ts` — `TOOL_REGISTRARS`, the ONE registrar list. `src/index.ts`
   registers it and `tests/manifest-roster.test.ts` / `tests/tool-annotations.test.ts`
   drive it. A new tool also needs a `manifest.json` `tools` entry and a README
-  row (both tested), and `tests/server-boot.test.ts` `MIN_TOOLS` raised.
+  row (both tested), and `tests/server-boot.test.ts` `minTools` raised.
 - `src/instructions.ts` — `SERVER_INSTRUCTIONS`, the MCP `instructions` sent
   once at `initialize` (passed to `runMcp`): the expense flow (report →
   expenses → receipts → submit) and where each id comes from. Keep it under
