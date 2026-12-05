@@ -46,7 +46,8 @@ export interface ConcurBridge {
 }
 
 export interface ConcurBridgeOptions {
-  port: number;
+  /** `CONCUR_WS_PORT`; undefined → the fetchproxy default port. */
+  port?: number | undefined;
   version: string;
   /** Test seam: build the underlying FetchproxyServer (inject a mock). */
   createServer?: (opts: FetchproxyServerOpts) => FetchproxyServer;

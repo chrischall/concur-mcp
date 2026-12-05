@@ -3,11 +3,20 @@
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { McpToolError, UNTRUSTED_DESCRIPTION_SUFFIX, toolAnnotations } from '@chrischall/mcp-utils';
+import {
+  McpToolError,
+  UNTRUSTED_DESCRIPTION_SUFFIX,
+  briefDate,
+  briefFlat,
+  briefLine,
+  briefResult,
+  toolAnnotations,
+  type BriefNotesOptions,
+} from '@chrischall/mcp-utils';
 import { warningsOf, type ConcurClient } from '../client.js';
 import { GET_EXPENSE, LIST_AVAILABLE_EXPENSES } from '../graphql/expenses.js';
 import { compactEntry, compactException, reportIdParam } from './reports.js';
-import { LOOKUP, briefLine, briefResult, errorNotes, oneLine, workMeta } from './hints.js';
+import { LOOKUP, briefErrors, workMeta } from './hints.js';
 import {
   CONTEXT_ROLE,
   concurBriefView,
@@ -228,24 +237,33 @@ export function compactAvailable(e: AvailableExpense) {
  */
 export function briefAvailable(e: AvailableExpense): string {
   const reading = (e.meta?.missingData ?? []).length > 0;
-  const name = oneLine(e.vendor) ?? oneLine(e.expenseType?.name) ?? (reading ? '(receipt being read)' : '(unnamed expense)');
+  const name = briefFlat(e.vendor) ?? briefFlat(e.expenseType?.name) ?? (reading ? '(receipt being read)' : '(unnamed expense)');
   const amount = money(e.transactionAmount) ?? money(e.postedAmount) ?? money(e.estimatedAmount);
-  return briefLine(amount ? `${name} (${amount})` : name, oneLine(e.transactionDate), reading ? 'receipt being read' : 'not on a report');
+  return briefLine({
+    title: amount ? `${name} (${amount})` : name,
+    date: briefDate(e.transactionDate),
+    status: reading ? 'receipt being read' : 'not on a report',
+  });
 }
 
 /** Who writes the text on an available-expense brief line. */
 const AVAILABLE_WHO_WROTE = 'Vendor and expense-type names come from merchants, card feeds and receipts, not from this MCP.';
 
 /**
- * The paging note for one page of available expenses: `-- N of M shown` when
- * Concur's total says more exist past this page, `-- more` when only its page
- * count does, nothing on the last page.
+ * The paging notes for one page of available expenses, as `briefResult`
+ * options: `-- N of M shown` when Concur's total says more exist past this
+ * page, `-- more` when only its page count does, nothing on the last page.
  */
-export function availablePagingNotes(shown: number, page: number, size: number, pagination: Rec | null | undefined): string[] {
+export function availablePaging(
+  shown: number,
+  page: number,
+  size: number,
+  pagination: Rec | null | undefined,
+): Pick<BriefNotesOptions, 'total' | 'more'> {
   const total = pagination?.totalElements;
-  if (typeof total === 'number') return (page - 1) * size + shown < total ? [`-- ${shown} of ${total} shown`] : [];
+  if (typeof total === 'number') return (page - 1) * size + shown < total ? { total } : {};
   const pages = pagination?.totalPages;
-  return typeof pages === 'number' && page < pages ? ['-- more'] : [];
+  return typeof pages === 'number' && page < pages ? { more: true } : {};
 }
 
 // ── registration ──────────────────────────────────────────────────────────
@@ -321,11 +339,11 @@ export function registerExpenseTools(server: McpServer, client: ConcurClient): v
       }, AVAILABLE_ESSENTIAL);
       const { availableExpenses, pagination } = availableOf(data);
       if (view === 'brief') {
-        return briefResult(
-          availableExpenses.map(briefAvailable),
-          [...errorNotes(warningsOf(data)), ...availablePagingNotes(availableExpenses.length, page, size, pagination)],
-          AVAILABLE_WHO_WROTE,
-        );
+        return briefResult(availableExpenses.map(briefAvailable), {
+          ...availablePaging(availableExpenses.length, page, size, pagination),
+          errors: briefErrors(warningsOf(data)),
+          whoWrote: AVAILABLE_WHO_WROTE,
+        });
       }
       return respond(
         view,

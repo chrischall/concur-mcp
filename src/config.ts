@@ -3,15 +3,12 @@
 // call (deferred-config-error pattern) so the server still boots and lists its
 // tools.
 
-import { McpToolError, readEnvVar, readPortEnv } from '@chrischall/mcp-utils';
+import { McpToolError, readEnvVar, readPortEnv, type EnvSource } from '@chrischall/mcp-utils';
 
 /** The datacenter the recon account lives on, and the fleet's default. */
 export const DEFAULT_DC = 'us2';
 
-/** The fleet-wide ContextMint Bridge concentrator port — never change it. */
-export const DEFAULT_WS_PORT = 37_149;
-
-export type EnvSource = Record<string, string | undefined>;
+export type { EnvSource };
 
 export interface ConcurConfig {
   /** Datacenter label, e.g. `us2` (from the signed-in tab's host). */
@@ -64,7 +61,11 @@ export function readConfig(env: EnvSource = process.env): ConcurConfig {
   return configForDc(dc);
 }
 
-/** `CONCUR_WS_PORT`, defaulting to the shared concentrator port. */
-export function readWsPort(env: EnvSource = process.env): number {
-  return readPortEnv('CONCUR_WS_PORT', DEFAULT_WS_PORT, { env });
+/**
+ * `CONCUR_WS_PORT`, or `undefined` when unset — the bridge then takes
+ * `@fetchproxy/server`'s own default (`FETCHPROXY_WS_PORT`, else the shared
+ * concentrator port, `FETCHPROXY_DEFAULT_PORT`).
+ */
+export function readWsPort(env: EnvSource = process.env): number | undefined {
+  return readPortEnv('CONCUR_WS_PORT', undefined, { env });
 }

@@ -14,6 +14,7 @@ import {
   UNTRUSTED_DESCRIPTION_SUFFIX,
   confirmTokenParam,
   confirmWrite,
+  extensionForMime,
   messageOf,
   minifiedResult,
   sniffMimeBytes,
@@ -21,16 +22,12 @@ import {
   untrustedResult,
 } from '@chrischall/mcp-utils';
 import {
-  MAX_UPLOAD_FILES,
   blobStoreFromEnv,
   deliverFile,
   inlineFileSchema,
   isHostedEnv,
-  mintUploadSlot,
-  resolveUploadMime,
+  registerUploadSlotsTool,
   resolveUploadSource,
-  sanitizeUploadFilename,
-  uploadSlotRequestSchema,
   type BlobStore,
   type DeliveredFile,
   type UploadRelease,
@@ -50,7 +47,6 @@ import {
   MAX_RECEIPT_BYTES,
   RECEIPT_MIME_TYPES,
   UPLOAD_MIME_BY_EXT,
-  extensionForMime,
   inlineReceiptsByDefault,
   receiptDownloadDir,
   uploadRoots,
@@ -360,47 +356,17 @@ export function makeReceiptTools(opts: ReceiptToolOptions = {}) {
       },
     );
 
-    server.registerTool(
-      SLOT_TOOL,
-      {
-        description:
-          `Get upload URLs for receipt files (${types}; up to 25 MB each, at most ${MAX_UPLOAD_FILES} per call) ` +
-          'so you can send them to concur_upload_receipt from anywhere — this is how to upload to a hosted ' +
-          '(remote) server, which cannot read files on your machine. Each slot has a `curl` command: run it with ' +
-          'the file\'s real path in place of the placeholder (it must send exactly the Content-Type shown), then ' +
-          'call concur_upload_receipt with the slot\'s `blobKey`. The URLs expire in 30 minutes. Changes nothing ' +
-          'in Concur. Needs the blob store a hosted deployment provides.',
-        annotations: toolAnnotations({ title: 'Get Concur receipt upload URLs', readOnly: true, openWorld: false }),
-        _meta: LOOKUP,
-        inputSchema: z.object({
-          files: z
-            .array(uploadSlotRequestSchema)
-            .min(1)
-            .max(MAX_UPLOAD_FILES)
-            .describe('The receipt files to upload, by name (and optionally MIME type).'),
-        }),
-      },
-      async ({ files }) => {
-        const store = storeOf();
-        if (!store) {
-          throw new McpToolError('This server has no blob store, so it cannot hand out upload URLs.', {
-            hint: 'Call concur_upload_receipt with `path` (a file on this machine) or `inline` (base64) instead.',
-          });
-        }
-        // Check every file before minting any, so a refusal leaves no half-used slots behind.
-        for (const f of files) {
-          const name = sanitizeUploadFilename(f.filename);
-          const type = resolveUploadMime(name, f.mimeType);
-          if (!RECEIPT_MIME_TYPES.includes(type)) {
-            throw new McpToolError(`${name}: ${type} is not accepted here (accepted: ${RECEIPT_MIME_TYPES.join(', ')}).`);
-          }
-        }
-        return minifiedResult({
-          slots: files.map((f) => mintUploadSlot(store, f)),
-          next: 'PUT each file with its curl command, then call concur_upload_receipt with that slot\'s blobKey (one per call).',
-        });
-      },
-    );
+    registerUploadSlotsTool(server, {
+      name: SLOT_TOOL,
+      consumers: 'concur_upload_receipt (`blobKey`, one file per call)',
+      allowedMime: RECEIPT_MIME_TYPES,
+      maxBytes: MAX_RECEIPT_BYTES,
+      store: storeOf,
+      noStoreHint: 'Call concur_upload_receipt with `path` (a file on this machine) or `inline` (base64) instead.',
+      // The URLs point at this deployment's own blob store, not at Concur.
+      annotations: { title: 'Get Concur receipt upload URLs', openWorldHint: false },
+      _meta: LOOKUP,
+    });
 
     server.registerTool(
       'concur_upload_receipt',

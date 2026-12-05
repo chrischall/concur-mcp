@@ -10,6 +10,10 @@ import {
   IsoDate,
   McpToolError,
   UNTRUSTED_DESCRIPTION_SUFFIX,
+  briefDate,
+  briefFlat,
+  briefLine,
+  briefResult,
   confirmTokenParam,
   confirmWrite,
   toolAnnotations,
@@ -17,7 +21,7 @@ import {
 } from '@chrischall/mcp-utils';
 import { warningsField, warningsOf, type ConcurClient } from '../client.js';
 import { GET_TRIP, GET_TRIP_HISTORY, LIST_TRIPS, SEND_ITINERARY } from '../graphql/travel.js';
-import { LOOKUP, SEND, briefLine, briefResult, errorNotes, oneLine, workMeta } from './hints.js';
+import { LOOKUP, SEND, briefErrors, workMeta } from './hints.js';
 import { concurBriefView, concurView, prune, respond } from './shared.js';
 
 const GATE = `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}`;
@@ -219,8 +223,12 @@ function compactTripRow(t: TripListRow) {
 
 /** A trip as one brief line: `<name> — <start date | no date> — <status>`. */
 export function briefTrip(t: TripListRow): string {
-  const title = oneLine(t.name) ?? oneLine(t.recordLocator) ?? '(unnamed trip)';
-  return briefLine(title, oneLine(t.startDate), oneLine(t.displayStatus) ?? oneLine(t.status) ?? 'no status');
+  const title = briefFlat(t.name) ?? briefFlat(t.recordLocator) ?? '(unnamed trip)';
+  return briefLine({
+    title,
+    date: briefDate(t.startDate),
+    status: briefFlat(t.displayStatus) ?? briefFlat(t.status) ?? 'no status',
+  });
 }
 
 function compactTripList(list: TripListResult) {
@@ -431,11 +439,11 @@ export function registerTravelTools(server: McpServer, client: ConcurClient): vo
       }, { essential: ['travel.trips.list'] });
       const list = listOf(data); // an error result is an error, not something to project around
       if (view === 'brief') {
-        return briefResult(
-          (list.trips ?? []).map(briefTrip),
-          [...errorNotes(warningsOf(data)), ...(list.meta?.nextToken ? ['-- more'] : [])],
-          'Trip names and record locators come from your travel bookings and agency, not from this MCP.',
-        );
+        return briefResult((list.trips ?? []).map(briefTrip), {
+          more: !!list.meta?.nextToken,
+          errors: briefErrors(warningsOf(data)),
+          whoWrote: 'Trip names and record locators come from your travel bookings and agency, not from this MCP.',
+        });
       }
       return respond(
         view,

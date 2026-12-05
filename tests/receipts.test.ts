@@ -696,14 +696,14 @@ describe('concur_upload_receipt — inline and upload-slot routes', () => {
       const t = await setup([], { hosted: true, store: blob.store });
       const out = JSON.parse(
         textOf(await t.harness.callTool('concur_upload_slots', { files: [{ filename: 'taxi receipt.jpg' }, { filename: 'hotel.pdf' }] })),
-      ) as { slots: Array<Record<string, string>>; next: string };
+      ) as { slots: Array<Record<string, string>>; maxBytes: number };
       expect(out.slots).toHaveLength(2);
       expect(out.slots[0]).toMatchObject({ filename: 'taxi receipt.jpg', mimeType: 'image/jpeg', method: 'PUT' });
       expect(out.slots[0]!.blobKey).toMatch(/^uploads\/[0-9a-f-]{36}\/[A-Za-z0-9_-]+$/);
       expect(out.slots[0]!.uploadUrl.startsWith(`${BLOB_BASE}/uploads/`)).toBe(true);
       expect(out.slots[0]!.curl).toContain("-H 'Content-Type: image/jpeg'");
       expect(out.slots[1]).toMatchObject({ filename: 'hotel.pdf', mimeType: 'application/pdf' });
-      expect(out.next).toMatch(/concur_upload_receipt.*blobKey/);
+      expect(out.maxBytes).toBe(25 * 1024 * 1024);
       expect(blob.calls).toEqual([]);
       expect(t.sent).toHaveLength(0);
     });

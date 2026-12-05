@@ -10,7 +10,7 @@ import { createTestHarness, type TestHarness } from '@chrischall/mcp-utils/test'
 import { ConcurClient } from '../src/client.js';
 import { TOOL_REGISTRARS } from '../src/tools/index.js';
 import { briefAvailable, registerExpenseTools } from '../src/tools/expenses.js';
-import { briefLine, errorNotes, oneLine } from '../src/tools/hints.js';
+import { briefErrors } from '../src/tools/hints.js';
 import { briefTrip, registerTravelTools } from '../src/tools/travel.js';
 import { SUB, fieldError, gqlPartial, textOf, toolHarness, untrustedPayload } from './helpers.js';
 
@@ -269,9 +269,9 @@ describe('concur_list_available_expenses view: brief', () => {
     ]);
     harness = t.harness;
     const { lines } = briefOf(await harness.callTool('concur_list_available_expenses', { view: 'brief' }));
-    expect(lines[0]).toBe('-- none');
-    expect(lines[1]).toMatch(/^-- error: Concur could not read employee\.availableExpensesWithPagination\.availableExpenses\.0\.location/);
-    expect(lines).toHaveLength(2);
+    // No `-- none`: a read that partly failed cannot know there is nothing (the mcp-utils brief contract).
+    expect(lines[0]).toMatch(/^-- error: Concur could not read employee\.availableExpensesWithPagination\.availableExpenses\.0\.location/);
+    expect(lines).toHaveLength(1);
     for (const line of lines) expect(line.length).toBeLessThanOrEqual(120);
   });
 });
@@ -335,36 +335,39 @@ describe('concur_list_trips view: brief', () => {
 
 describe('brief line helpers', () => {
   it('escapes a title that would read as a note, or that starts with a backslash, with one backslash', () => {
-    expect(briefLine('-- none', '2026-11-04', 'CONFIRMED')).toBe('\\-- none — 2026-11-04 — CONFIRMED');
-    expect(briefLine('\\x', 'no date', 'HELD')).toBe('\\\\x — no date — HELD');
-    expect(briefLine('--none', 'no date', 'HELD')).toBe('--none — no date — HELD');
+    expect(briefTrip({ name: '-- none', startDate: '2026-11-04', status: 'CONFIRMED' })).toBe('\\-- none — 2026-11-04 — CONFIRMED');
+    expect(briefTrip({ name: '\\x', status: 'HELD' })).toBe('\\\\x — no date — HELD');
+    expect(briefTrip({ name: '--none', status: 'HELD' })).toBe('--none — no date — HELD');
     expect(briefAvailable({ vendor: '-- more' })).toBe('\\-- more — no date — not on a report');
   });
 
   it('an error note says so even when Concur names no path or reason', () => {
-    expect(errorNotes([{ path: '', message: ' ' }])).toEqual([
-      '-- error: Concur could not read part of the answer: no reason given',
-    ]);
-    expect(errorNotes([])).toEqual([]);
+    expect(briefErrors([{ path: '', message: ' \n' }])).toEqual(['Concur could not read part of the answer: no reason given']);
+    expect(briefErrors([])).toEqual([]);
   });
 
   it('an escaped long title is still cut to 120 as a whole line', () => {
-    const line = briefLine(`-- ${'y'.repeat(200)}`, '2026-11-04', 'not on a report');
+    const line = briefAvailable({ vendor: `-- ${'y'.repeat(200)}`, transactionDate: '2026-11-04' });
     expect(line).toHaveLength(120);
     expect(line.startsWith('\\-- y')).toBe(true);
     expect(line.endsWith('… — 2026-11-04 — not on a report')).toBe(true);
   });
 
-  it('oneLine folds control characters and whitespace, and treats blank as absent', () => {
-    expect(oneLine('a\n\tb\u2028c')).toBe('a b c');
-    expect(oneLine('  ')).toBeUndefined();
-    expect(oneLine(null)).toBeUndefined();
+  it('folds control characters and whitespace in a title, and treats a blank one as absent', () => {
+    expect(briefTrip({ name: 'a\n\tb\u2028c', status: 'HELD' })).toBe('a b c — no date — HELD');
+    expect(briefTrip({ name: '  ', status: 'HELD' })).toBe('(unnamed trip) — no date — HELD');
   });
 
-  it('briefLine shortens the title, never the date or status', () => {
-    const line = briefLine('x'.repeat(200), '2026-11-04', 'not on a report');
+  it('shortens the title, never the date or status', () => {
+    const line = briefAvailable({ vendor: 'x'.repeat(200), transactionDate: '2026-11-04' });
     expect(line).toHaveLength(120);
     expect(line.endsWith('… — 2026-11-04 — not on a report')).toBe(true);
+  });
+
+  it('reads a timestamped date as its calendar date', () => {
+    expect(briefTrip({ name: 'Offsite', startDate: '2026-11-10T09:00:00', status: 'CONFIRMED' })).toBe(
+      'Offsite — 2026-11-10 — CONFIRMED',
+    );
   });
 
   it('an available expense falls back to its type, then a placeholder, and to the posted or estimated amount', () => {

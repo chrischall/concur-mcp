@@ -12,7 +12,7 @@
 
 import { delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
-import { extensionForMime as sharedExtensionForMime, parseBoolEnv, readEnvVar, resolveOutputDir } from '@chrischall/mcp-utils';
+import { parseBoolEnv, readEnvVar, resolveOutputDir } from '@chrischall/mcp-utils';
 import { INLINE_DELIVERY_MAX_BYTES, isHostedEnv, mimeFromFileName } from '@chrischall/mcp-utils/export';
 import type { EnvSource } from './config.js';
 
@@ -69,16 +69,6 @@ export function uploadRoots(env: EnvSource = process.env): string[] {
 function isStrictlyInside(dir: string, parent: string): boolean {
   const rel = relative(resolve(parent), resolve(dir));
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-}
-
-/**
- * File extension (no dot) for a receipt's MIME type — mcp-utils'
- * `extensionForMime` (fleet-audit#1301): known types by table (`image/jpeg` →
- * `jpg`, `image/tiff` → `tif`), else a plain subtype, else `bin`. Always a safe
- * extension for `writeUniqueFile`.
- */
-export function extensionForMime(mime: string): string {
-  return sharedExtensionForMime(mime);
 }
 
 /** Where a local install saves a downloaded receipt: `CONCUR_OUTPUT_DIR`, else `~/Downloads/concur-mcp` (created). */

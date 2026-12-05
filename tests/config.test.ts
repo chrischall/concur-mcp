@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConcurConfigError, DEFAULT_DC, DEFAULT_WS_PORT, configForDc, readConfig, readWsPort } from '../src/config.js';
+import { ConcurConfigError, DEFAULT_DC, configForDc, readConfig, readWsPort } from '../src/config.js';
 
 describe('readConfig', () => {
   it('defaults to the us2 datacenter and derives every host from it', () => {
@@ -42,9 +42,8 @@ describe('readConfig', () => {
 });
 
 describe('readWsPort', () => {
-  it('defaults to the fleet concentrator port', () => {
-    expect(DEFAULT_WS_PORT).toBe(37_149);
-    expect(readWsPort({})).toBe(37_149);
+  it('is undefined when unset, so the bridge takes the fetchproxy default (FETCHPROXY_WS_PORT, else the concentrator port)', () => {
+    expect(readWsPort({})).toBeUndefined();
   });
 
   it('honours CONCUR_WS_PORT', () => {

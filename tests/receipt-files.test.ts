@@ -6,11 +6,11 @@ import {
   MAX_INLINE_BYTES,
   RECEIPT_MIME_TYPES,
   UPLOAD_MIME_BY_EXT,
-  extensionForMime,
   inlineReceiptsByDefault,
   receiptDownloadDir,
   uploadRoots,
 } from '../src/receipt-files.js';
+import { extensionForMime } from '@chrischall/mcp-utils';
 
 const dirs: string[] = [];
 const tmp = () => {
