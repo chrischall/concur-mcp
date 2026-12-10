@@ -390,6 +390,51 @@ describe('concur_create_expense', () => {
     expect(text).toContain(hint);
   });
 
+  describe('category headers and shared codes', () => {
+    // A live policy: categories are listed as types (no parentName, the parentName of others),
+    // and a category's code can equal a real type's name; many types share the code OTHER.
+    const LIVE = [
+      { id: 'LODGE', code: 'LODGING', name: '01. Travel Expenses', parentName: null },
+      { id: '01235', code: 'OTHER', name: 'Hotel Costs', parentName: '01. Travel Expenses' },
+      { id: '01056', code: 'OTHER', name: 'Lodging', parentName: '01. Travel Expenses' },
+      { id: 'MEALS', code: 'MEALS', name: '03. Meals', parentName: null },
+      { id: '01028', code: 'MEALS', name: 'Individual Meals', parentName: '03. Meals' },
+      { id: 'ANON', code: 'ZED', name: null, parentName: null },
+    ];
+
+    it.each([
+      ['Lodging', '01056'], // the type named Lodging, not the category whose code is LODGING
+      ['meals', '01028'], // the one real type with code MEALS, not the category sharing it
+      ['01235', '01235'],
+      ['zed', 'ANON'], // a nameless type by its code
+    ])('resolves %s', async (expenseType, id) => {
+      const { sent } = await preview('concur_create_expense', { ...base, expenseType }, [
+        header({ expenseTypes: LIVE }),
+        newForm(FORM, { expenseTypes: LIVE }),
+      ]);
+      expect(sent[1]!.variables.expenseTypeId).toBe(id);
+    });
+
+    it.each([
+      ['LODGE', 'is a category'],
+      ['01. Travel Expenses', 'is a category'],
+      ['other', 'matches 2 expense types'],
+    ])('refuses %s', async (expenseType, message) => {
+      const { text, sent } = await preview('concur_create_expense', { ...base, expenseType }, [header({ expenseTypes: LIVE })]);
+      expect(sent).toHaveLength(1);
+      expect(text).toContain(message);
+    });
+
+    it('names the types under a category the caller picked', async () => {
+      const { text } = await preview('concur_create_expense', { ...base, expenseType: '01. Travel Expenses' }, [
+        header({ expenseTypes: LIVE }),
+      ]);
+      expect(text).toContain('"01. Travel Expenses" is a category of expense types, not one itself.');
+      expect(text).toContain('Hotel Costs (01. Travel Expenses) = 01235; Lodging (01. Travel Expenses) = 01056');
+      expect(text).not.toContain('Individual Meals');
+    });
+  });
+
   it('names a type without a name by its id when it is ambiguous', async () => {
     const { text } = await preview('concur_create_expense', { ...base, expenseType: 'x' }, [
       header({ expenseTypes: [{ id: 'X1', name: 'x1' }, { id: 'X2', name: null, code: 'Q' }, { id: 'X3', name: 'xx' }] }),

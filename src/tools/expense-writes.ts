@@ -399,17 +399,33 @@ const shown = (values: Iterable<Value>) => [...values].map((v) => ({ label: v.la
 /** The expense type a caller named (id, code, exact name, or a unique name fragment), as `{id, name}`. */
 function resolveExpenseType(types: readonly ExpenseType[], text: string): { id: string; name: string } {
   const want = norm(text);
-  const withId = types.filter((t): t is ExpenseType & { id: string } => Boolean(t.id));
-  const exact = withId.find((t) => norm(t.id) === want || norm(t.code) === want);
-  if (exact) return { id: exact.id, name: exact.name || exact.id };
+  const all = types.filter((t): t is ExpenseType & { id: string } => Boolean(t.id));
+  // A category header (e.g. "01. Travel Expenses", code LODGING) is listed among
+  // the types but is not one: it is the `parentName` of others. Never pick it.
+  const isCategory = (t: ExpenseType) => !t.parentName && all.some((o) => Boolean(o.parentName) && o.parentName === t.name);
+  const withId = all.filter((t) => !isCategory(t));
+  const byId = withId.find((t) => norm(t.id) === want);
+  if (byId) return { id: byId.id, name: byId.name || byId.id };
+  // Codes are not unique (many types share OTHER), so an exact name beats a
+  // code: "Lodging" is the Lodging type, not a type whose code is LODGING.
   // Name matches only ever pick named types.
   const named = withId.filter((t) => norm(t.name) === want);
-  const candidates = named.length > 0 ? named : withId.filter((t) => norm(t.name).includes(want));
-  if (candidates.length === 1) return { id: candidates[0]!.id, name: candidates[0]!.name! };
+  const byCode = withId.filter((t) => norm(t.code) === want);
+  const candidates =
+    named.length > 0 ? named : byCode.length > 0 ? byCode : withId.filter((t) => norm(t.name).includes(want));
+  if (candidates.length === 1) return { id: candidates[0]!.id, name: candidates[0]!.name || candidates[0]!.id };
   const describe = (t: ExpenseType) => `${t.name}${t.parentName ? ` (${t.parentName})` : ''} = ${t.id}`;
   if (candidates.length > 1) {
     throw new McpToolError(`"${text}" matches ${candidates.length} expense types on this report.`, {
       hint: `Pass one id: ${candidates.slice(0, 15).map(describe).join('; ')}.`,
+    });
+  }
+  // The caller named a category header: say so, and offer the types under it.
+  const category = all.find((t) => isCategory(t) && [t.id, t.name, t.code].some((v) => norm(v) === want));
+  if (category) {
+    const members = withId.filter((t) => t.parentName === category.name);
+    throw new McpToolError(`"${text}" is a category of expense types, not one itself.`, {
+      hint: `Pass one of its types: ${members.slice(0, 15).map(describe).join('; ')}.`,
     });
   }
   throw new McpToolError(`"${text}" is not an expense type this report's policy allows.`, {
