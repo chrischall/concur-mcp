@@ -28,7 +28,9 @@ export const FORM_FIELD = `id
   ${FORM_VALUE}
   defaultValue { value code listItemId isValid }
   options { id code value }
-  list { id level parentId displayFormat defaultSearchBy: searchCriteria }`;
+  list { id level parentId displayFormat defaultSearchBy: searchCriteria }
+  taxAuthorityId
+  taxFormId`;
 
 /** `GetListItems` — search one list (a list-valued form field's `list.id`). */
 export const LIST_ITEMS = `query GetListItems($listInformation: CDS_InputListInformation!) {

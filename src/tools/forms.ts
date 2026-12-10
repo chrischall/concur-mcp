@@ -29,6 +29,9 @@ export interface FormField {
   defaultValue?: { value?: string | null; code?: string | null; listItemId?: string | null } | null;
   options?: Array<{ id?: string | null; code?: string | null; value?: string | null }> | null;
   list?: { id?: string | null; level?: number | null; defaultSearchBy?: string | null } | null;
+  /** Set on tax form fields (`tax_<n>_…`, e.g. a VAT Rate pick list). */
+  taxAuthorityId?: string | null;
+  taxFormId?: string | null;
 }
 
 /** A field's value as the API takes it (`sent`) and as a person reads it (`display`). */

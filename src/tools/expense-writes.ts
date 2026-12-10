@@ -47,6 +47,8 @@ import {
   checkLength,
   isCustomKey,
   isSettable,
+  isSettableTax,
+  isTaxKey,
   standardSpec,
   standardWire,
   whyNotSettable,
@@ -211,11 +213,36 @@ function customValue(f: FormField, picked: Picked | undefined): Value {
   return scalar(f.id, label, { value: sent }, sent);
 }
 
-/** Every custom / org-unit field on the form with its current (or default) value. */
+/**
+ * A tax pick list's value as the web app's serializer builds a `taxFields`
+ * entry: the form field id, its tax authority and tax form, and the chosen
+ * item (as `value` and `listItemId`, like a custom list field).
+ */
+function taxValue(f: FormField, picked: Picked | undefined): Value {
+  const sent = picked?.sent ?? null;
+  const wire = { id: f.id, taxAuthorityId: f.taxAuthorityId, taxFormId: f.taxFormId, value: sent, listItemId: sent };
+  return { key: f.id, label: labelOf(f), wire, ident: JSON.stringify(sent), display: picked?.display ?? null, item: picked };
+}
+
+/** Every custom / org-unit field and settable tax field on the form with its current (or default) value. */
 function customValues(fields: readonly FormField[]): Values {
   const out: Values = new Map();
-  for (const f of fields) if (isCustomKey(f.id)) out.set(f.id, customValue(f, pickedOf(f)));
+  for (const f of fields) {
+    if (isCustomKey(f.id)) out.set(f.id, customValue(f, pickedOf(f)));
+    else if (isSettableTax(f)) out.set(f.id, taxValue(f, pickedOf(f)));
+  }
   return out;
+}
+
+/** Split values into the mutation's `fields` and `taxFields` (tax fields with a chosen item only; `null` when none). */
+function splitTaxFields(values: Iterable<Value>): { fields: Record<string, unknown>; taxFields: unknown[] | null } {
+  const fields: Record<string, unknown> = {};
+  const taxFields: unknown[] = [];
+  for (const v of values) {
+    if (!isTaxKey(v.key)) fields[v.key] = v.wire;
+    else if ((v.wire as { listItemId?: unknown }).listItemId) taxFields.push(v.wire);
+  }
+  return { fields, taxFields: taxFields.length > 0 ? taxFields : null };
 }
 
 /** A standard field's value, keyed by its wire name (e.g. `fromLocation` travels as `startLocation`). */
@@ -295,7 +322,10 @@ async function overlayFields(
   for (const { field, text, picked: early } of targets.sort((a, b) => level(a.field) - level(b.field))) {
     const spec = isCustomKey(field.id) ? undefined : standardSpec(field);
     const resolve = () => resolveListValue(client, field, text, parentItemOf(form, field, (f) => out.get(keyOf(f))?.item));
-    if (spec?.kind === 'listItem') {
+    if (isTaxKey(field.id)) {
+      // A tax pick list (isSettable admits only those) travels in taxFields.
+      out.set(field.id, taxValue(field, early ?? (await resolve())));
+    } else if (spec?.kind === 'listItem') {
       const picked = early ?? (await resolve());
       out.set(spec.wire, standardValue(field, spec, picked.sent, picked.display));
     } else if (spec) {
@@ -533,8 +563,9 @@ export function registerExpenseWriteTools(server: McpServer, client: ConcurClien
         'Add an expense to an unsubmitted SAP Concur report. The expense form is tenant- and type-specific: pick ' +
         'the expense type by id or name (concur_list_expense_types), give the date and amount (currency defaults ' +
         "to the report's), and optionally payment type, vendor, business purpose, location, comment, the personal " +
-        'flag, and any other editable form field by label — custom fields and standard ones such as Ticket Number or ' +
-        'From/To Location (list fields are resolved to their list item; text longer than the form allows is refused). ' +
+        'flag, and any other editable form field by label — custom fields, standard ones such as Ticket Number or ' +
+        'From/To Location, and tax pick lists such as a VAT Rate (list fields are resolved to their list item; text ' +
+        'longer than the form allows is refused). ' +
         "A currency other than the report's gets SAP Concur's exchange rate for the date unless you pass `exchangeRate`. " +
         'The preview shows every value that will be sent and any required field still empty. Concur saves an expense ' +
         'with missing required fields but attaches exceptions — the answer reports them rather than failing. ' +
@@ -637,7 +668,7 @@ export function registerExpenseWriteTools(server: McpServer, client: ConcurClien
       ];
       const all: Values = new Map([...named.map((v) => [v.key, v] as const), ...custom]);
       const namedEmpty = new Set(named.filter((v) => v.display === null || v.display === ''));
-      const fields = Object.fromEntries([...all.values()].map((v) => [v.key, v.wire]));
+      const { fields, taxFields } = splitTaxFields(all.values());
       const missingRequired = missingRequiredOf(form, all);
 
       const variables = {
@@ -647,7 +678,7 @@ export function registerExpenseWriteTools(server: McpServer, client: ConcurClien
         expenseTypeId: type.id,
         policyId,
         expenseListDetailFormId: details.policy?.expenseListDetailFormId ?? null,
-        taxFields: null,
+        taxFields,
         fields,
       };
 
@@ -702,7 +733,7 @@ export function registerExpenseWriteTools(server: McpServer, client: ConcurClien
       description:
         'Change an expense on an unsubmitted SAP Concur report — date, amount/currency/exchange rate, payment type, ' +
         'vendor, business purpose, location, comment, the personal flag, or any other editable form field by label ' +
-        '(e.g. a required Ticket Number). A new foreign currency or date re-fetches SAP Concur’s exchange rate, as the ' +
+        '(e.g. a required Ticket Number or a VAT Rate). A new foreign currency or date re-fetches SAP Concur’s exchange rate, as the ' +
         'web app does. Sends only the fields that actually change (the preview shows each from → to). To change the expense TYPE, delete it and ' +
         'create a new one. Answers with the expense as Concur shows it afterwards, including any exceptions. ' +
         GATE,
@@ -822,7 +853,11 @@ export function registerExpenseWriteTools(server: McpServer, client: ConcurClien
           hint: 'Pass at least one field with a new value.',
         });
       }
-      const fields = Object.fromEntries(changed.map((v) => [v.key, v.wire]));
+      const { fields } = splitTaxFields(changed);
+      // Like the web app, a changed tax field sends every tax field that has a value.
+      const taxFields = changed.some((v) => isTaxKey(v.key))
+        ? splitTaxFields([...custom.values.values()].filter((v) => isTaxKey(v.key))).taxFields
+        : null;
       const variables = {
         userId,
         contextRole: CONTEXT_ROLE,
@@ -833,7 +868,7 @@ export function registerExpenseWriteTools(server: McpServer, client: ConcurClien
         expenseListDetailFormId: report.reportDetails.policy?.expenseListDetailFormId ?? null,
         shouldCopyDownFields: false,
         updateRecentExpenseType: false,
-        taxFields: null,
+        taxFields,
         fields,
       };
 

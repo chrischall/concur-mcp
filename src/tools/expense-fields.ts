@@ -106,6 +106,20 @@ const TAX_LOCATIONS = ['HOME', 'FOREIGN', 'OUT_OF_PROVINCE'] as const;
 /** Custom and org-unit fields: the form-driven ones a caller sets by label. */
 export const isCustomKey = (id: string) => /^(custom|orgUnit)\d+$/.test(id);
 
+/**
+ * Tax form fields (the web app's TAX_FORM_FIELD_PREFIX, e.g. `tax_0_custom1`
+ * "VAT Rate"). The bundle's serializer sends them NOT in `fields` but as
+ * `taxFields: [{id, taxAuthorityId, taxFormId, value, listItemId}]`, the two
+ * ids taken from the field's form definition. Only the pick-list kind is
+ * settable: that is the shape the serializer proves.
+ */
+export const isTaxKey = (id: string) => /^tax_\d+_/.test(id);
+
+/** A tax field this tool can set: a list with its tax authority and tax form known. */
+export function isSettableTax(f: FormField): boolean {
+  return isTaxKey(f.id) && isListField(f) && Boolean(f.taxAuthorityId) && Boolean(f.taxFormId);
+}
+
 /** A standard field `fields` can set (a pick list only when the form carries its items). */
 export function standardSpec(f: FormField): StandardSpec | undefined {
   const spec = STANDARD_FIELDS[f.id];
@@ -116,7 +130,7 @@ export function standardSpec(f: FormField): StandardSpec | undefined {
 
 /** A field `fields` can set: an editable custom / org-unit field or a supported standard one. */
 export function isSettable(f: FormField): boolean {
-  return isEditable(f) && (isCustomKey(f.id) || standardSpec(f) !== undefined);
+  return isEditable(f) && (isCustomKey(f.id) || isSettableTax(f) || standardSpec(f) !== undefined);
 }
 
 /** Why `fields` cannot set this field — one sentence for the refusal's hint. */
@@ -129,6 +143,7 @@ export function whyNotSettable(f: FormField): string {
   if (APPROVER_ONLY.has(f.id)) return `Only an approver or expense processor sets "${label}".`;
   if (STANDARD_FIELDS[f.id]) return `"${label}" picks from a lookup this form does not carry, so this tool cannot resolve it.`;
   if (UNPROVEN.has(f.id)) return `This tool cannot set "${label}" yet: its wire shape is not proven from the web app.`;
+  if (isTaxKey(f.id)) return `This tool sets only tax pick lists (such as a VAT rate); "${label}" is another kind of tax field.`;
   return `Concur computes "${label}"; the web app never sends it when saving.`;
 }
 

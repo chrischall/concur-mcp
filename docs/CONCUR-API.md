@@ -196,6 +196,14 @@ Then the serializer sends ONLY form ids on its allow-list, renaming and converti
 - `companyTaxId` / `goodsOrServicesCode` / `placeOfSupply` go inside a `compliance` object;
   tax-authority amounts, mileage, attendees and allocations have their own paths. concur-mcp
   refuses those through `fields` rather than guess.
+- Tax form fields (ids with the bundle's `TAX_FORM_FIELD_PREFIX`, `tax_<n>_…`, e.g.
+  `tax_0_custom1` "VAT Rate") are NOT sent in `fields` but as the mutation's `taxFields`:
+  `[{id, taxAuthorityId, taxFormId, value: <item id>, listItemId: <item id>}]`, the two ids read
+  from the field's form definition (`FormFieldFragment.taxAuthorityId` / `taxFormId`). Only a
+  tax PICK LIST is settable through `fields` (the shape the serializer proves); `taxFields` stays
+  `null` when none has a value. On update, a changed tax field sends every tax field that has a
+  value, as the web app does. Live-verified on eu2 (2026-12): a 10% VAT Rate on an Austrian
+  expense made Concur compute the VAT.
 - Custom fields (`/custom[0-9]+|orgUnit[0-9]+|atnMapCustom[0-9]+/i`) go through `gZ`: a LIST
   custom field becomes `{listItemId: <id>, value: <id>}` (both the item id), a CONNECTED_LIST
   one `{value: <id>}`, other values `{value: String(v)}`; empty → `{listItemId: null, value: null}`,
