@@ -17,7 +17,7 @@ import { SERVER_INSTRUCTIONS } from '../src/instructions.js';
 defineServerBootSuite({
   root: join(import.meta.dirname, '..'),
   // A LOWER BOUND, never an exact count — the manifest roster test owns the list.
-  minTools: 41,
+  minTools: 42,
   mustInclude: ['concur_healthcheck', 'concur_list_reports'],
   blankEnv: ['CONCUR_DC', 'CONCUR_WS_PORT'],
   // A throwaway HOME so a boot never reads or writes the developer's real

@@ -35,6 +35,7 @@ const EXPECTED_INTENT: Record<string, string> = {
   concur_update_expense: 'change',
   concur_delete_expenses: 'change',
   concur_copy_expense: 'change',
+  concur_add_itemization: 'change',
   concur_move_available_expenses_to_report: 'change',
   concur_delete_available_expenses: 'change',
   concur_search_attendees: 'lookup',

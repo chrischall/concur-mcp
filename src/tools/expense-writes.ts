@@ -28,6 +28,7 @@ import {
   UPDATE_EXPENSE,
 } from '../graphql/expense-writes.js';
 import { GET_EXPENSE, LIST_AVAILABLE_EXPENSES } from '../graphql/expenses.js';
+import { NEW_ITEMIZATION_FORM, SAVE_ITEMIZATION } from '../graphql/itemizations.js';
 import { LIST_PAYMENT_TYPES } from '../graphql/lookups.js';
 import { DELETE_EXPENSE_ENTRIES } from '../graphql/report-writes.js';
 import { GET_REPORT } from '../graphql/reports.js';
@@ -67,7 +68,7 @@ import {
   type Picked,
 } from './forms.js';
 import { REPORT_ESSENTIAL, compactReport, reportIdParam, vendorOf, type EntrySummary, type ReportPageData } from './reports.js';
-import { CONTEXT_ROLE, prune, verify } from './shared.js';
+import { CONTEXT_ROLE, prune, verify, type Money } from './shared.js';
 import { CHANGE } from './hints.js';
 
 const GATE = `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}`;
@@ -1170,6 +1171,197 @@ export function registerExpenseWriteTools(server: McpServer, client: ConcurClien
             availableRemaining: after.length,
           });
         })),
+      });
+    },
+  );
+}
+
+// ── itemizations ──────────────────────────────────────────────────────────────
+//
+// One receipt with several VAT rates (hotel room 10 % + minibar 20 %) is split
+// into itemizations, each with its own expense type, amount and VAT rate. The
+// web app saves an itemization through the same `createExpense` mutation as
+// an expense, with `parentExpenseId` + the itemization's `expenseTypeId` in
+// `fields` and the itemization form's values serialized the same way (expense
+// bundle; docs/api/spend-operations.graphql, SaveNewItemization).
+
+interface ItemizationFormData {
+  newExpenseForm?: { mainForm?: { fields?: FormField[] | null } | null } | null;
+}
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+/** The parent expense's amount, what its itemizations already cover, and what is left. */
+function itemizationBudget(data: ExpenseData): { currency: string; total: number; itemized: number; remaining: number; count: number } {
+  const entry = data.employee?.expenseReport?.entry as (EntrySummary & { itemizations?: Array<{ transactionAmount?: Money | null }> | null }) | null | undefined;
+  const total = entry?.transactionAmount?.value;
+  const currency = entry?.transactionAmount?.currencyCode;
+  if (typeof total !== 'number' || !currency) {
+    throw new McpToolError('SAP Concur returned no amount for that expense, so it cannot be itemized.', {
+      hint: 'Check the expense with concur_get_expense.',
+    });
+  }
+  const items = entry?.itemizations ?? [];
+  const itemized = cents(items.reduce((sum, i) => sum + (i.transactionAmount?.value ?? 0), 0));
+  return { currency, total, itemized, remaining: cents(total - itemized), count: items.length };
+}
+
+export function registerItemizationTools(server: McpServer, client: ConcurClient): void {
+  server.registerTool(
+    'concur_add_itemization',
+    {
+      description:
+        'Split an expense on an unsubmitted SAP Concur report into itemizations — needed when one receipt has ' +
+        'several VAT rates or several expense types (e.g. a hotel bill: the room at one VAT rate, minibar or ' +
+        'breakfast at another). Adds ONE itemization to the parent expense: its expense type, amount (in the parent ' +
+        "expense's currency) and any editable itemization-form field by label, typically the VAT rate " +
+        '(`fields: {"VAT Rate": "10%"}`). The date defaults to the parent\'s. Refuses an amount larger than what is ' +
+        'still unitemized. Call it once per line; the parent is fully itemized when nothing remains. The answer ' +
+        'shows the parent with all its itemizations and any exceptions. ' +
+        GATE,
+      // Destructive: no tool removes ONE itemization (deleting the parent expense takes them all).
+      annotations: toolAnnotations({ title: 'Itemize a Concur expense', readOnly: false, destructive: true, openWorld: true }),
+      _meta: CHANGE,
+      inputSchema: z.object({
+        reportId: reportIdParam,
+        expenseId: expenseIdParam.describe('The PARENT expense to itemize (from concur_get_report).'),
+        expenseType: z.string().trim().min(1).describe('Itemization expense type id or name, e.g. "Hotel Costs".'),
+        amount: z.number().finite().positive().describe("Itemization amount, in the parent expense's currency."),
+        date: IsoDate.optional().describe("Transaction date, YYYY-MM-DD (default: the parent's)."),
+        comment: z.string().max(2000).optional().describe('Itemization comment (seen by approvers).'),
+        personal: z.boolean().optional().describe('Mark this line personal (not reimbursed), e.g. a private minibar item.'),
+        fields: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe('Other editable itemization-form fields by label, e.g. {"VAT Rate": "10%"}.'),
+        confirmToken: confirmTokenParam,
+      }),
+    },
+    async (args, ctx) => {
+      const { reportId, expenseId } = args;
+      const userId = await client.userId();
+
+      const header = await client.spend<NewExpenseData>(
+        NEW_EXPENSE_FORM,
+        { reportId, userId, reportIdAsID: reportId, userIdAsID: userId, expenseTypeId: args.expenseType, contextRole: CONTEXT_ROLE, shouldFetchExpenseForm: false },
+        REPORT_ESSENTIAL,
+      );
+      const details = header.employee?.expenseReport?.reportDetails;
+      if (!details) {
+        throw new McpToolError('SAP Concur returned no report with that id for the signed-in user.', { hint: 'Check the id with concur_list_reports.' });
+      }
+      if (details.meta?.canAddExpense === false) {
+        throw new McpToolError(`Report ${reportId} cannot be changed (it may be submitted).`, {
+          hint: 'Itemize expenses only on an unsubmitted report.',
+        });
+      }
+      const policyId = details.policy?.id;
+      if (!policyId) throw new McpToolError('SAP Concur returned no expense policy for that report.');
+      const type = resolveExpenseType(details.expenseTypes ?? [], args.expenseType);
+
+      const parent = await readExpense(client, userId, reportId, expenseId);
+      const grandparent = parent.employee?.expenseReport?.entry?.parentExpenseId;
+      if (grandparent) {
+        throw new McpToolError(`Expense ${expenseId} is itself an itemization; only a parent expense can be itemized.`, {
+          hint: `Itemize its parent instead: expenseId: "${grandparent}".`,
+        });
+      }
+      const budget = itemizationBudget(parent);
+      if (args.amount > budget.remaining + 0.005) {
+        throw new McpToolError(
+          `${args.amount} ${budget.currency} is more than the ${budget.remaining} ${budget.currency} of this ${budget.total} ${budget.currency} expense that is not itemized yet.`,
+          { hint: budget.count > 0 ? 'Check the existing itemizations with concur_get_expense.' : 'Check the parent amount.' },
+        );
+      }
+
+      const formData = await client.spend<ItemizationFormData>(
+        NEW_ITEMIZATION_FORM,
+        { userId, reportId, expenseTypeId: type.id, parentExpenseId: expenseId, contextType: CONTEXT_ROLE, showAttendeeField: false },
+        { essential: ['newExpenseForm.mainForm.fields'] },
+      );
+      const form = formData.newExpenseForm?.mainForm?.fields;
+      if (!form) throw new McpToolError(`SAP Concur returned no itemization form for type "${type.name}".`);
+
+      checkNamedLengths(form, { comment: args.comment }, undefined);
+      const base: Values = new Map([...customValues(form), ...standardValues(form, { onlySet: true })]);
+      const { values: custom } = await overlayFields(client, form, base, args.fields);
+
+      const picked = (id: string) => {
+        const f = formFieldOf(form, id);
+        return f ? pickedOf(f) : undefined;
+      };
+      const date = args.date ?? picked('transactionDate')?.sent ?? (parent.employee?.expenseReport?.entry?.transactionDate as string | undefined);
+      if (!date) throw new McpToolError('The parent expense has no date; pass `date`.');
+      const location = picked('location');
+      const taxLocation = picked('foreignOrDomestic')?.sent;
+
+      // The values the itemization form holds, serialized as for an expense, plus the parent link.
+      const named: Value[] = [
+        scalar('parentExpenseId', 'Parent Expense', expenseId, `${budget.total} ${budget.currency} expense`),
+        scalar('expenseTypeId', 'Expense Type', type.id, type.name),
+        scalar('transactionDate', 'Transaction Date', date),
+        scalar('locationId', 'Location', location?.sent ?? null, location?.display ?? null),
+        scalar('transactionAmount', 'Amount', { value: args.amount, currencyCode: budget.currency }, `${args.amount} ${budget.currency}`),
+        currentRate(form),
+        scalar('taxRateLocation', 'Tax Rate Location', taxLocation === 'FOREIGN' || taxLocation === 'OUT_OF_PROVINCE' ? taxLocation : 'HOME'),
+        scalar('isExpensePartOfTravelAllowance', 'Part of Travel Allowance', false),
+        scalar('comment', 'Comment', args.comment ?? ''),
+        scalar('isPersonalExpense', 'Personal', args.personal ?? false),
+      ];
+      const all: Values = new Map([...named.map((v) => [v.key, v] as const), ...custom]);
+      const namedEmpty = new Set(named.filter((v) => v.display === null || v.display === ''));
+      const { fields, taxFields } = splitTaxFields(all.values());
+      const missingRequired = missingRequiredOf(form, all);
+      const remainingAfter = cents(budget.remaining - args.amount);
+
+      const variables = {
+        userId,
+        contextRole: CONTEXT_ROLE,
+        reportId,
+        expenseTypeId: type.id,
+        policyId,
+        expenseListDetailFormId: details.policy?.expenseListDetailFormId ?? null,
+        taxFields,
+        fields,
+      };
+
+      const gate = await confirmWrite(ctx, {
+        tool: 'concur_add_itemization',
+        action: 'concur.expense.itemize',
+        summary: `Itemize ${args.amount} ${budget.currency} of the ${budget.total} ${budget.currency} expense as ${type.name}`,
+        account: userId,
+        target: expenseId,
+        revision: JSON.stringify([budget.itemized, budget.count]),
+        payload: variables,
+        preview: {
+          fields: shown([...all.values()].filter((v) => !namedEmpty.has(v))),
+          parent: { amount: `${budget.total} ${budget.currency}`, alreadyItemized: `${budget.itemized} ${budget.currency}`, remainingAfter: `${remainingAfter} ${budget.currency}` },
+          ...(missingRequired.length > 0
+            ? { missingRequired, caveat: 'Concur will save the itemization with a "missing required information" exception until these are set.' }
+            : {}),
+        },
+        confirmToken: args.confirmToken,
+      });
+      if (gate) return gate;
+
+      const created = await client.spend<{ createExpense: { id?: string | null } | null }>(SAVE_ITEMIZATION, variables, {
+        essential: ['createExpense.id'],
+      });
+      const itemizationId = created.createExpense?.id;
+      if (!itemizationId) {
+        throw new McpToolError('SAP Concur accepted the itemization but returned no id.', {
+          hint: 'Re-read the parent with concur_get_expense before adding it again.',
+        });
+      }
+      return untrustedResult({
+        created: true,
+        reportId,
+        parentExpenseId: expenseId,
+        itemizationId,
+        remainingToItemize: `${remainingAfter} ${budget.currency}`,
+        response: created.createExpense,
+        ...warningsField(created),
+        ...(await verify(() => observeExpense(client, userId, reportId, expenseId))),
       });
     },
   );

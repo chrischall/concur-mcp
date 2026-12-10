@@ -27,6 +27,7 @@ async function annotations(): Promise<Record<string, Ann | undefined>> {
  * Pinned so a reclassification is a deliberate, reviewed edit.
  */
 const DESTRUCTIVE = [
+  'concur_add_itemization', // no tool removes a single itemization; deleting the parent takes them all
   'concur_add_missing_receipt_declaration', // an employee certification; no tool (or UI action) removes it
   'concur_add_report_comment', // permanent, seen by approvers — no delete
   'concur_append_receipt', // no tool removes a single appended page; detach takes the whole receipt

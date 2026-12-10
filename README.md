@@ -143,6 +143,7 @@ Most read tools take `view: compact | full | raw` (default `compact`): `compact`
 | `concur_update_expense` | Change an expense, including those form fields and the exchange rate; sends only what changes | yes |
 | `concur_delete_expenses` | Delete expenses from a report (card transactions return to available expenses) | **no** |
 | `concur_copy_expense` | Duplicate an expense | yes |
+| `concur_add_itemization` | Split an expense into itemizations (one receipt with several VAT rates or expense types), one line per call; refuses more than the unitemized rest | **no** — no tool removes a single itemization; deleting the parent expense removes them all |
 | `concur_move_available_expenses_to_report` | Move available expenses onto a report | **no** (Concur has no move-back) |
 | `concur_delete_available_expenses` | Delete available expenses | **no** |
 

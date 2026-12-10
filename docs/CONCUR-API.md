@@ -162,6 +162,23 @@ A selected list-valued custom field is sent by concur-mcp as `{listItemId: <item
 the bundle's own transform sends `{listItemId: <id>, value: <id>}` (see below) — NOT yet
 live-captured; an empty one is `{listItemId: null, value: null}` (captured).
 
+### Add itemization — `GetNewItemizationForm` + `SaveNewItemization`
+An itemization is an expense entry under a parent: the web app saves it through the SAME
+`createExpense` mutation as an expense, with `parentExpenseId` (and the itemization's own
+`expenseTypeId`) in `fields`; the rest of `fields` / `taxFields` is serialized as for an expense.
+The form comes from `newExpenseForm(dataContext: {reportId, expenseTypeId, parentExpenseId})`.
+```
+vars: { userId, contextRole, reportId, expenseTypeId, policyId, expenseListDetailFormId,
+  taxFields: [{id: "tax_0_custom1", taxAuthorityId, taxFormId, value, listItemId}] | null,
+  fields: { parentExpenseId, expenseTypeId, transactionDate, locationId,
+    transactionAmount: {value: 120, currencyCode: "EUR"}, exchangeRate, taxRateLocation: "HOME",
+    isExpensePartOfTravelAllowance: false, comment: "", isPersonalExpense: false, custom…} }
+resp: data.createExpense.id  (+ CDS_addRecentExpenseTypes)
+```
+Live-verified on eu2 (2026-12-03): a 150 EUR hotel expense split into 120 EUR Lodging at 10%
+VAT + 30 EUR Individual Meals at 20% VAT; Concur computed each line's VAT. The parent's
+`entry.itemizations[].transactionAmount` (GetExistingExpenseEntry) gives what is already itemized.
+
 ### Update expense — `UpdateExistingExpenseEntry`
 Sends ONLY changed fields: `fields: { transactionAmount: {value: 2.34, currencyCode: "USD"} }`
 plus `{userId, contextRole, reportId, expenseId, expenseTypeId: "", policyId,
@@ -276,7 +293,7 @@ Adding a colleague to a Group Meals expense, the UI ran `GetAttendeesMeta` →
 - `DeleteReceipt(imageId)`
 - `SubmitExpenseReport` — **CDS-namespaced**: `CDS_expense.report.submit(contextType, id, userId, validate, reportSource, approverValidated){status}`. Reaches the approver. NEVER live-tested — including what `validate: true` vs `false` does (concur_submit_report sends `validate: !acknowledgeWarnings` on the web app's pattern; its description says this is unverified and relies on the re-read). Verify on a scratch report and record the result here.
 - `RecallReport(contextRole, reportId, userId)` — NEVER live-tested.
-- `CopyExpenseEntry`, `MoveExpense`, `UpdateReportHeader`, allocations, itemizations.
+- `CopyExpenseEntry`, `MoveExpense`, `UpdateReportHeader`, allocations, editing or deleting itemizations.
 - `MoveExpense` moves entries report → report (`fromReportId`/`toReportId`); nothing in the
   bundle moves an entry back to available expenses, so `MoveAvailableExpensesToReport` has no
   inverse (deleting the entry is the only way off the report).

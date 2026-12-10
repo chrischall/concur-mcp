@@ -161,6 +161,10 @@
       "description": "Duplicate an expense on an unsubmitted report (confirmation-gated)"
     },
     {
+      "name": "concur_add_itemization",
+      "description": "Split an expense into itemizations, e.g. one receipt with several VAT rates or expense types (confirmation-gated)"
+    },
+    {
       "name": "concur_move_available_expenses_to_report",
       "description": "Move available expenses onto an unsubmitted report (confirmation-gated)"
     },

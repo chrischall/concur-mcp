@@ -5,7 +5,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ConcurClient } from '../client.js';
 import { registerAttendeeTools } from './attendees.js';
-import { registerExpenseWriteTools } from './expense-writes.js';
+import { registerExpenseWriteTools, registerItemizationTools } from './expense-writes.js';
 import { registerExpenseTools } from './expenses.js';
 import { registerGraphqlTools } from './graphql.js';
 import { registerHealthcheckTool } from './healthcheck.js';
@@ -25,6 +25,7 @@ export const TOOL_REGISTRARS: readonly ToolRegistrar[] = [
   registerExpenseTools,
   registerReportWriteTools,
   registerExpenseWriteTools,
+  registerItemizationTools,
   registerAttendeeTools,
   registerReceiptTools,
   registerReceiptDeclarationTools,

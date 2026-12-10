@@ -1800,3 +1800,135 @@ mutation CreateAffidavits(
       }
     }
   }
+
+# --- Itemization operations, verbatim from the expense bundle (2026-12-03). ---
+# Their fragments (FormFieldFragment, ExistingExpenseFormFragment, …) are the ones defined above.
+
+### GetNewItemizationForm
+query GetNewItemizationForm(
+    $userId: ID!
+    $reportId: ID!
+    $expenseTypeId: ID!
+    $parentExpenseId: ID!
+    $contextType: ContextRoleType!
+    $expenseTypeChangeContext: ExpenseTypeChangeNewExpenseContext
+    $showAttendeeField: Boolean! = false
+  ) {
+    newExpenseForm(
+      dataContext: {
+        reportId: $reportId
+        expenseTypeId: $expenseTypeId
+        parentExpenseId: $parentExpenseId
+        expenseTypeChangeContext: $expenseTypeChangeContext
+      }
+      userContext: {userId: $userId, contextType: $contextType}
+    ) {
+      travelRequestEntries {
+        entries {
+          id
+          value
+        }
+      }
+      mainForm(showAttendeeField: $showAttendeeField) {
+        attendeesLinkAccessMode
+        calculateTaxLinkAccessMode
+        fields {
+          ...FormFieldFragment
+        }
+      }
+      hotelTaxItemizationDetails {
+        numberOfDefaultTaxFields
+        taxTypes
+      }
+      meta {
+        canAllocate
+      }
+      backendMileageConfigs
+      expenseTypeDetails {
+        quickTips
+      }
+    }
+
+    combineRoomRateAndTaxes(
+      reportId: $reportId
+      userId: $userId
+      contextRole: $contextType
+      parentExpenseId: $parentExpenseId
+    )
+  }
+
+### SaveNewItemization
+mutation SaveNewItemization(
+    $userId: ID!
+    $reportId: ID!
+    $contextRole: ContextRoleType!
+    $fields: CreateExpenseFieldsInput!
+    $taxFields: [TaxField!] = null
+    $expenseTypeId: String!
+    $policyId: String!
+    $shouldIncludeRpeKey: Boolean = false
+    $expenseListDetailFormId: String
+    $showAttendeeField: Boolean! = false
+    $attendees: [CompactAttendeeInput!] = null
+  ) {
+    createExpense(
+      dataContext: {
+        reportId: $reportId
+        fields: $fields
+        taxFields: $taxFields
+        expenseListDetailFormId: $expenseListDetailFormId
+        attendees: $attendees
+      }
+      userContext: {userId: $userId, contextType: $contextRole}
+    ) {
+      id
+      rpeKey @include(if: $shouldIncludeRpeKey)
+
+      # The following items are needed for the existing entry after save
+      reportDetails {
+        ...ExpenseReportDetailsFragment
+      }
+
+      entry {
+        ...EreExpenseEntrySummaryFragment
+      }
+
+      existingItemizationForm: existingExpenseForm {
+        ...ExistingExpenseFormFragment
+      }
+      parentExistingExpenseForm {
+        ...ExistingExpenseFormFragment
+      }
+
+      entryExceptions {
+        ...EreEntryExceptionsFragment
+      }
+
+      expenseTypeFilters {
+        shouldFilterCashAdvanceExpenseTypes
+        shouldFilterCompanyCarExpenseType
+        shouldFilterPersonalCarExpenseType
+      }
+
+      # This is for the report entries list
+      reportEntryDetails {
+        ...EntryDetailsForList
+      }
+
+      # This is for the exceptions on the report page
+      reportExceptions {
+        ...ReportExceptionsFragment
+      }
+
+      # This is for the itemization popover on report page
+      itemizationDetails {
+        ...ItemizationDetailsFragment
+      }
+    }
+
+    CDS_addRecentExpenseTypes(
+      policyId: $policyId
+      expenseTypeId: $expenseTypeId
+    )
+  }
+
