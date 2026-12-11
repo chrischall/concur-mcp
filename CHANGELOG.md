@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.6.0](https://github.com/chrischall/concur-mcp/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* **expenses:** concur_add_itemization — split one receipt into lines (thanks @andygruber) ([#66](https://github.com/chrischall/concur-mcp/issues/66)) ([189b8c9](https://github.com/chrischall/concur-mcp/commit/189b8c93725333222fec189027c761adc882f340))
+* **expenses:** set tax pick lists such as a VAT Rate through `fields` (thanks @andygruber) ([#65](https://github.com/chrischall/concur-mcp/issues/65)) ([497dc94](https://github.com/chrischall/concur-mcp/commit/497dc94588dbbb8d82b8fcf83d2a57eaf42b6db0))
+* **server:** tell the client how the expense tools fit together, as MCP server instructions ([#61](https://github.com/chrischall/concur-mcp/issues/61)) ([b795e1c](https://github.com/chrischall/concur-mcp/commit/b795e1c069e9ed1ec0c4361b08483c439e3b79bd))
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#62](https://github.com/chrischall/concur-mcp/issues/62)) ([b2f31f6](https://github.com/chrischall/concur-mcp/commit/b2f31f60af22a888bf5befddbbd44bec26b9b18f))
+* **deps:** Bump @chrischall/mcp-utils from 3.7.2 to 3.9.0 in the production-dependencies group ([#55](https://github.com/chrischall/concur-mcp/issues/55)) ([bcd3730](https://github.com/chrischall/concur-mcp/commit/bcd373003439598c9e39944ae93a1e1c2d680ff5))
+* **deps:** Bump the production-dependencies group with 2 updates ([#53](https://github.com/chrischall/concur-mcp/issues/53)) ([ca21b32](https://github.com/chrischall/concur-mcp/commit/ca21b325a576d37ee6e79c972d3e5c462db233af))
+* **deps:** Bump the production-dependencies group with 2 updates ([#63](https://github.com/chrischall/concur-mcp/issues/63)) ([ccf155f](https://github.com/chrischall/concur-mcp/commit/ccf155fb93c676a3b12b4e98ea2b6ddb1d362677))
+* **deps:** upgrade @modelcontextprotocol/server to 2.5.0 ([#67](https://github.com/chrischall/concur-mcp/issues/67)) ([0912dcf](https://github.com/chrischall/concur-mcp/commit/0912dcfb3e3a9c835ce47ab7737e55c25cc8d66b))
+* **expenses:** never resolve an expense type to a category header (thanks @andygruber) ([#64](https://github.com/chrischall/concur-mcp/issues/64)) ([72186fc](https://github.com/chrischall/concur-mcp/commit/72186fc4fba86d5f8f6ba8afc9c3bf0643d650d4))
+
 ## [0.5.0](https://github.com/chrischall/concur-mcp/compare/v0.4.1...v0.5.0) (2026-11-07)
 
 
