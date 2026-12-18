@@ -7,7 +7,14 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { expectMintHintContract, mintHintReport, type ListedTool, type TestHarness } from '@chrischall/mcp-utils/test';
+import {
+  expectCanonicalReadContract,
+  expectMintHintContract,
+  mintHintReport,
+  type CanonicalReadDecision,
+  type ListedTool,
+  type TestHarness,
+} from '@chrischall/mcp-utils/test';
 import { briefAvailable, registerExpenseTools } from '../src/tools/expenses.js';
 import { briefErrors } from '../src/tools/hints.js';
 import { briefTrip, registerTravelTools } from '../src/tools/travel.js';
@@ -58,6 +65,20 @@ const EXPECTED_INTENT: Record<string, string> = {
   concur_list_operations: 'lookup',
 };
 
+/**
+ * Whether each canonical read answers for a date range or with everything open.
+ *
+ * `concur_list_available_expenses` is STANDING on purpose, though its lines
+ * carry a date: that is the day the money was spent, not a day anything is due
+ * (Concur gives these rows no due date). Each one waits until it is filed, so
+ * a range would answer "due tomorrow" with nothing and "due this week" without
+ * the older charges that have waited longest.
+ */
+const CANONICAL_READS: Record<string, CanonicalReadDecision> = {
+  concur_list_available_expenses: 'standing',
+  concur_list_trips: 'ranged',
+};
+
 /** `EXPECTED_INTENT` turned round: the tools of each intent, in a stable order. */
 function byIntent(table: Record<string, string>): Record<string, string[]> {
   const out: Record<string, string[]> = {};
@@ -101,6 +122,10 @@ describe('_meta.mint on every served tool', () => {
       canonical: true,
       aliases: ['expenses', 'receipts', 'card charges', 'expense report', 'reimbursement', 'concur'],
     });
+  });
+
+  it('every canonical read has a recorded decision, ranged or standing, that its hint and arguments keep', async () => {
+    expectCanonicalReadContract(await registeredTools(), CANONICAL_READS);
   });
 
   it('every canonical read offers view: brief', async () => {
