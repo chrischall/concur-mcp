@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/chrischall/concur-mcp/compare/v0.6.0...v0.6.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils from 3.13 to 3.15 ([#68](https://github.com/chrischall/concur-mcp/issues/68)) ([0ce10ec](https://github.com/chrischall/concur-mcp/commit/0ce10ec17ce72eb8a4b020527abcefa7217762c0))
+
 ## [0.6.0](https://github.com/chrischall/concur-mcp/compare/v0.5.0...v0.6.0) (2026-12-11)
 
 
