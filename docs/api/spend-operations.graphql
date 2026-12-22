@@ -1932,3 +1932,94 @@ mutation SaveNewItemization(
     )
   }
 
+
+# --- Itemization edit operations, verbatim from the expense bundle (2026-11-12, scripts/extract-ops.mjs). ---
+# Their fragments are the ones defined above; each was checked identical to the bundle text.
+
+### GetExistingItemizationForm
+query GetExistingItemizationForm(
+    $itemizationId: ID!
+    $reportId: ID!
+    $userId: ID!
+    $contextRole: ContextRoleType!
+    $expenseTypeChangeContext: ExpenseTypeChangeExistingExpenseContext
+    $showAttendeeField: Boolean! = false
+  ) {
+    existingExpenseForm(
+      dataContext: {
+        expenseId: $itemizationId
+        reportId: $reportId
+        expenseTypeChangeContext: $expenseTypeChangeContext
+      }
+      userContext: {userId: $userId, contextType: $contextRole}
+    ) {
+      ...ExistingExpenseFormFragment
+    }
+  }
+
+### UpdateExistingItemization
+mutation UpdateExistingItemization(
+    $reportId: ID!
+    $expenseId: ID!
+    $parentExpenseId: ID!
+    $contextRole: ContextRoleType!
+    $userId: ID!
+    $fields: UpdateExpenseFieldsInput!
+    $taxFields: [TaxField!] = null
+    $expenseTypeId: String!
+    $policyId: String!
+    $updateRecentExpenseType: Boolean!
+    $isTrexEnabled: Boolean!
+    $expenseListDetailFormId: String
+    $showAttendeeField: Boolean! = false
+  ) {
+    updateExpense(
+      dataContext: {
+        reportId: $reportId
+        expenseId: $expenseId
+        parentExpenseId: $parentExpenseId
+        fields: $fields
+        taxFields: $taxFields
+        shouldCopyDownFields: false # Copy-down option applies to only parent expenses
+        expenseListDetailFormId: $expenseListDetailFormId
+      }
+      userContext: {userId: $userId, contextType: $contextRole}
+    ) {
+      id
+      # The following items are needed for the existing itemization after save
+      reportDetails @include(if: $isTrexEnabled) {
+        ...ExpenseReportDetailsFragment
+      }
+      parentEntry: entry @include(if: $isTrexEnabled) {
+        ...EreExpenseEntrySummaryFragment
+      }
+      existingItemizationForm: existingExpenseForm
+        @include(if: $isTrexEnabled) {
+        ...ExistingExpenseFormFragment
+      }
+      parentEntryExceptions: entryExceptions @include(if: $isTrexEnabled) {
+        ...EreEntryExceptionsFragment
+      }
+      expenseTypeFilters @include(if: $isTrexEnabled) {
+        shouldFilterCashAdvanceExpenseTypes
+        shouldFilterCompanyCarExpenseType
+        shouldFilterPersonalCarExpenseType
+      }
+
+      # This is for the report entries list
+      parentReportEntryDetails: reportEntryDetails
+        @include(if: $isTrexEnabled) {
+        ...EntryDetailsForList
+      }
+
+      # This is for the exceptions on the report page
+      reportExceptions @include(if: $isTrexEnabled) {
+        ...ReportExceptionsFragment
+      }
+    }
+    CDS_addRecentExpenseTypes(
+      policyId: $policyId
+      expenseTypeId: $expenseTypeId
+    ) @include(if: $updateRecentExpenseType)
+  }
+

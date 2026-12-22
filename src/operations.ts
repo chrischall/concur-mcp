@@ -118,6 +118,8 @@ const SPEND_DOCUMENTED: Readonly<Record<string, string>> = {
   SaveNewExpenseEntry: 'spend-operations.graphql',
   GetNewItemizationForm: 'spend-operations.graphql',
   SaveNewItemization: 'spend-operations.graphql',
+  GetExistingItemizationForm: 'spend-operations.graphql',
+  UpdateExistingItemization: 'spend-operations.graphql',
   UpdateExistingExpenseEntry: 'spend-operations.graphql',
   DeleteExpenseEntries: 'spend-operations.graphql',
   MoveAvailableExpensesToReport: 'spend-operations.graphql',
