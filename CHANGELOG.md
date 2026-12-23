@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.2](https://github.com/chrischall/concur-mcp/compare/v0.6.1...v0.6.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#74](https://github.com/chrischall/concur-mcp/issues/74)) ([1e88b57](https://github.com/chrischall/concur-mcp/commit/1e88b57c39cad1601429728217e841e173fa7569))
+* **deps:** bump the MCP SDK to 2.6.0 ([#75](https://github.com/chrischall/concur-mcp/issues/75)) ([f5cab92](https://github.com/chrischall/concur-mcp/commit/f5cab9227cd883c916a1b18c99df89b05bd723ed))
+
+
+### Documentation
+
+* **api:** add the itemization edit operations, GetExistingItemizationForm and UpdateExistingItemization ([#70](https://github.com/chrischall/concur-mcp/issues/70)) ([bc98afe](https://github.com/chrischall/concur-mcp/commit/bc98afeb154638d54cba11387852d7f1350d7e08))
+* **skills:** regenerate the setup and context-groups sections of SKILL.md ([#71](https://github.com/chrischall/concur-mcp/issues/71)) ([c4489e1](https://github.com/chrischall/concur-mcp/commit/c4489e1af03de6598f188fbca5bc11b1da892ad3))
+
 ## [0.6.1](https://github.com/chrischall/concur-mcp/compare/v0.6.0...v0.6.1) (2026-12-18)
 
 
