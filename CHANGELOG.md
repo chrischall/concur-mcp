@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.3](https://github.com/chrischall/concur-mcp/compare/v0.6.2...v0.6.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.2 and fetchproxy to 3.10.1 ([#79](https://github.com/chrischall/concur-mcp/issues/79)) ([47d7707](https://github.com/chrischall/concur-mcp/commit/47d7707fdc89bd455157bc2d053862a74883ebfb))
+* **deps:** Bump @fetchproxy/server from 3.9.0 to 3.10.0 in the production-dependencies group ([#77](https://github.com/chrischall/concur-mcp/issues/77)) ([e73c3f1](https://github.com/chrischall/concur-mcp/commit/e73c3f1e78d5e0145602f2ec9cc65537c75e009e))
+
 ## [0.6.2](https://github.com/chrischall/concur-mcp/compare/v0.6.1...v0.6.2) (2026-12-23)
 
 
